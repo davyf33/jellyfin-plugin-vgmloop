@@ -132,6 +132,21 @@ public class DiscNamesTests
     }
 
     [Fact]
+    public void Service_ReadsDiscSubtitleFromMka()
+    {
+        var path = WriteTemp(".mka", Synth.Mka([("TITLE", "Album"), ("PART_NUMBER", "2")], [("TITLE", "Field"), ("PART_NUMBER", "5"), ("DISCSUBTITLE", "Sound Test")]));
+        try
+        {
+            var service = new TagService(new LoopInfoService(NullLogger<LoopInfoService>.Instance), NullLogger<TagService>.Instance);
+            Assert.Equal("Sound Test", service.GetDiscName(path));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public void Service_NoNameAndNoThrowForMissingOrUntaggedFiles()
     {
         var service = new TagService(new LoopInfoService(NullLogger<LoopInfoService>.Instance), NullLogger<TagService>.Instance);

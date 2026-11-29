@@ -137,8 +137,15 @@ document.getElementById('run').addEventListener('click', async () => {
     check('flac: keep-alive paused with the context', document.querySelector('audio.vgmLoopKeepAlive').paused);
     check('flac: keep-alive at the track position after a seam wrap', near(document.querySelector('audio.vgmLoopKeepAlive').currentTime * 1000, p.currentTime(), 600), [document.querySelector('audio.vgmLoopKeepAlive').currentTime, p.currentTime()]);
     check('flac: paused freezes position', p.paused() && near(p.currentTime(), tp, 5) && counts.pause === 1, [tp, p.currentTime()]);
-    p.unpause(); await sleep(300);
-    check('flac: unpause', !p.paused() && counts.unpause === 1 && p.currentTime() > tp + 100);
+    // WebKit enables lock-screen seeking only if the last media to start can seek: context first, element last.
+    const order = [], kaEl = document.querySelector('audio.vgmLoopKeepAlive');
+    ctx1.resume = function () { order.push('ctx'); return AudioContext.prototype.resume.call(this); };
+    kaEl.play = function () { order.push('element'); return HTMLMediaElement.prototype.play.call(this); };
+    p.unpause();
+    delete ctx1.resume; delete kaEl.play;
+    check('flac: unpause resumes the context before the keep-alive', order.join() === 'ctx,element', order);
+    await sleep(300);
+    check('flac: unpause',!p.paused() && counts.unpause === 1 && p.currentTime() > tp + 100);
 
     // volume / mute
     p.setVolume(100);

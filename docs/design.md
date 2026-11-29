@@ -34,8 +34,10 @@ once used, so entries stay small). Concurrent requests for one file share a sing
 
 **Tags** (`Tags/`, `Discs/`). `TagService` gives a file's disc name and album tag fields. For FLAC and Ogg they come
 from the loop header parse above, so one cached read covers the loop icon, disc names and album tags. Other formats
-(MP3, M4A, ...) are read with ATL, the tag library the server already loads (the plugin compiles against it and
-doesn't ship its own copy).
+(MP3, M4A, MKA, ...) are read with ATL, the tag library the server already loads (the plugin compiles against it and
+doesn't ship its own copy). ATL names Matroska tags after their target level (`track.discsubtitle`); the prefix is
+dropped before matching. ATL reads a Tag without `TargetTypeValue` as track level (30), and takes disc and album from
+`PART_NUMBER` and `TITLE` at level 50 only, so Matroska files need both written explicitly.
 
 `AlbumTagFields` lists the file tags that become Jellyfin tags on albums. Each entry has its keys, a provider id and
 a setting: `PLATFORM`/`CONSOLE`/`SYSTEM` (`VgmLoopPlatform`), `RELEASECATEGORY` (`VgmLoopCategory`) and
