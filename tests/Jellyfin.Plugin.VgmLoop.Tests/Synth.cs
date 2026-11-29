@@ -8,7 +8,7 @@ using System.Text;
 namespace Jellyfin.Plugin.VgmLoop.Tests;
 
 /// <summary>
-/// Builds minimal but structurally valid FLAC / Ogg byte streams for parser tests. No real audio frames.
+/// Builds minimal but structurally valid FLAC / Ogg / MP3 / Matroska byte streams for parser tests. No real audio frames.
 /// </summary>
 internal static class Synth
 {
@@ -217,6 +217,33 @@ internal static class Synth
         }
 
         return ms.ToArray();
+    }
+
+    /// <summary>
+    /// A minimal Matroska audio file (one 16-bit PCM track, one cluster) with an album Tag (TargetTypeValue 50) and a
+    /// track Tag (30), each holding the given simple tags.
+    /// </summary>
+    public static byte[] Mka((string Name, string Value)[] album, (string Name, string Value)[] track)
+    {
+        static byte[] El(uint id, params byte[][] body)
+        {
+            var payload = body.SelectMany(b => b).ToArray();
+            var idBytes = BitConverter.GetBytes(id).Reverse().SkipWhile(b => b == 0).ToArray();
+            var size = BitConverter.GetBytes((uint)payload.Length | (1UL << 56)).Reverse().ToArray(); // 8-byte size
+            return [.. idBytes, .. size, .. payload];
+        }
+
+        static byte[] U(ulong v) => [(byte)v];
+        static byte[] S(string s) => Encoding.UTF8.GetBytes(s);
+        static byte[] Tag(int level, (string Name, string Value)[] tags)
+            => El(0x7373, [El(0x63C0, El(0x68CA, U((ulong)level))), .. tags.Select(t => El(0x67C8, El(0x45A3, S(t.Name)), El(0x4487, S(t.Value))))]);
+
+        var head = El(0x1A45DFA3, El(0x4282, S("matroska")), El(0x4287, U(4)), El(0x4285, U(2)));
+        var info = El(0x1549A966, El(0x2AD7B1, [0x0F, 0x42, 0x40]));
+        var audio = El(0xE1, El(0xB5, BitConverter.GetBytes(44100.0).Reverse().ToArray()), El(0x9F, U(2)), El(0x6264, U(16)));
+        var tracks = El(0x1654AE6B, El(0xAE, El(0xD7, U(1)), El(0x73C5, U(1)), El(0x83, U(2)), El(0x86, S("A_PCM/INT/LIT")), audio));
+        var cluster = El(0x1F43B675, El(0xE7, U(0)), El(0xA3, [0x81, 0, 0, 0x80, .. new byte[400]]));
+        return [.. head, .. El(0x18538067, info, tracks, El(0x1254C367, Tag(50, album), Tag(30, track)), cluster)];
     }
 
     private static byte[] SyncSafe(int n)

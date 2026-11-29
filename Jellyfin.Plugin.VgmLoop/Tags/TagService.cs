@@ -56,6 +56,8 @@ public class TagService
 
     private static readonly string[] HeaderParsedExtensions = [".flac", ".ogg", ".oga", ".opus"];
 
+    private static readonly string[] MatroskaExtensions = [".mka", ".mkv", ".webm"];
+
     private readonly FileCache<FileTags> _cache = new(MaxEntries);
     private readonly LoopInfoService _loopInfoService;
     private readonly ILogger<TagService> _logger;
@@ -128,7 +130,13 @@ public class TagService
     {
         try
         {
-            var fields = new ATL.Track(path).AdditionalFields;
+            IEnumerable<KeyValuePair<string, string>> fields = new ATL.Track(path).AdditionalFields;
+            if (MatroskaExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase))
+            {
+                // ATL prefixes Matroska tag names with their target level ("track.discsubtitle"); match on the bare name.
+                fields = fields.Select(kv => KeyValuePair.Create(kv.Key[(kv.Key.IndexOf('.', StringComparison.Ordinal) + 1)..], kv.Value));
+            }
+
             return FileTags.From(fields);
         }
 #pragma warning disable CA1031 // A tag we can't read just means no value; never fail the caller over it.
